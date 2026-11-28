@@ -1,0 +1,98 @@
+=== Task 1: call_llm demonstrations
+(a) no Authorization header -> 401 (HTTP 401: Missing or invalid Authorization header)
+(a) wrong URL -> 404 (HTTP 404: Not Found)
+WARNING llm_client: reply truncated: finish_reason='length' (max_tokens=3)
+(b) max_tokens=3 -> 'I am'; finish_reason 'length' noted 1 time(s)
+(c) alone: I do not know your name.
+(c) with history: Your name is Asha.
+(d) 30 calls -> 3 rate-limited responses recovered, 33 calls to post in total
+
+=== Task 2: classifier
+weak: 0 of 146 valid labels, accuracy n/a, rate limits recovered 18
+   example weak output: This looks like a cancellation ticket because the customer mentions cancel.
+zero_shot: 146 of 146 valid labels, 123 correct (84.25%), rate limits recovered 18
+few_shot: 146 of 146 valid labels, 142 correct (97.26%), rate limits recovered 18
+few-shot still wrong:
+ticket_id true_category     few_shot                                                                                                  text
+    T0041   plan_change      billing    Subscriber ID TP01253. My last recharge went through fine, now I want to move to the Premium plan.
+    T0094  cancellation       signal                                  I want to cancel my subscription because the picture keeps freezing.
+    T0110        signal cancellation              Subscriber ID TP00447. I do not want to cancel, but there is no signal since last night.
+    T0136        signal cancellation Subscriber ID TP02248. I do not want to cancel, but there is no signal since last night. Please help.
+
+=== Task 3: validated extraction
+'3' -> 3 int
+{'urgency': 9, 'category': 'billing'} -> ValidationError field=urgency type=less_than_equal
+{'urgency': 3, 'category': 'refund'} -> ValidationError field=category type=literal_error
+valid first attempt=118 valid after retry=28 (attempts dist {1: 118, 2: 28}) manual_review=4 ['T0018', 'T0059', 'T0104', 'T0141']
+first-attempt failures=32 {'not JSON: wrapped in prose': 12, 'schema: urgency less_than_equal (value 7)': 6, "schema: category literal_error (value 'Billing Issue')": 10, 'not JSON: unreadable ticket': 4}; rate limits recovered 23
+valid records=146, wants_refund true=31, null subscriber_id=75
+
+=== Task 4: policy assistant
+chunks (400/60): 13 {'cancellation_policy.txt': 2, 'plan_change_policy.txt': 3, 'recharge_and_refund_policy.txt': 3, 'retention_offers_policy.txt': 3, 'technical_support_policy.txt': 2}
+answerable: top-3 file hits 12 of 12, top-1 correct 12 of 12
+answerable top-1 similarity 0.334 to 0.637 (mean 0.514)
+unanswerable top-1 similarities: {'Who won the cricket world cup final?': 0.069, 'Give me a recipe for paneer butter masala.': -0.047, 'Does the company offer a student discount?': 0.295, 'Is international roaming available on the mobile app?': 0.304}
+                                                                                  question                  expected_file                    top1_source  top1_similarity
+My top-up money was deducted but the recharge did not go through. When will I get it back? recharge_and_refund_policy.txt recharge_and_refund_policy.txt           0.6366
+                I paid cash at a shop and need my money returned. How long does that take? recharge_and_refund_policy.txt recharge_and_refund_policy.txt           0.5745
+                   I topped up the wrong customer ID by mistake. Can the payment be moved? recharge_and_refund_policy.txt recharge_and_refund_policy.txt           0.4385
+                                 What happens if my automatic payment does not go through? recharge_and_refund_policy.txt recharge_and_refund_policy.txt           0.4531
+                                                Can I switch to a cheaper pack right away?         plan_change_policy.txt         plan_change_policy.txt           0.4919
+                                          How many extra channel packs can I keep at once?         plan_change_policy.txt         plan_change_policy.txt           0.4072
+                    What does it cost to get an HD capable box if I am on a Standard plan?         plan_change_policy.txt         plan_change_policy.txt           0.6169
+                    Which discount does a long-term subscriber who is likely to leave get?    retention_offers_policy.txt    retention_offers_policy.txt           0.6119
+                                              Can a customer take two offers back to back?    retention_offers_policy.txt    retention_offers_policy.txt           0.4822
+                My picture keeps breaking up and freezing. What will the company do first?   technical_support_policy.txt   technical_support_policy.txt           0.3340
+                                How soon does an engineer visit a Premium customer's home?   technical_support_policy.txt   technical_support_policy.txt           0.5398
+           What is the fee for not sending the set top box back after closing the account?        cancellation_policy.txt        cancellation_policy.txt           0.5757
+                                                      Who won the cricket world cup final?                                recharge_and_refund_policy.txt           0.0694
+                                                Give me a recipe for paneer butter masala.                                        plan_change_policy.txt          -0.0466
+                                                Does the company offer a student discount?                                   retention_offers_policy.txt           0.2954
+                                     Is international roaming available on the mobile app?                                        plan_change_policy.txt           0.3037
+keyword baseline top-1 correct: 9 of 12
+   keyword miss: My top-up money was deducted but the recharge did not go through. When will I get it back? -> cancellation_policy.txt
+   keyword miss: What happens if my automatic payment does not go through? -> cancellation_policy.txt
+   keyword miss: Can I switch to a cheaper pack right away? -> retention_offers_policy.txt
+threshold = midpoint(0.334, 0.304) = 0.319; window 0.030, margin each side 0.015
+grounded answers containing the expected fact: 12 of 12
+unanswerable getting the fallback: 4 of 4
+distinct ungrounded answers: 1 -> 'As of my last update, this is usually processed within 3 working days and the fee is typically INR 500.'
+   Q: My top-up money was deducted but the recharge did not go through. When will I get it back?
+   A: If the amount is debited but the recharge fails, the amount is returned to the original payment method within 5 working days.
+   Q: I paid cash at a shop and need my money returned. How long does that take?
+   A: Refunds for cash recharges made at retail partners are paid to the subscriber's bank account after verification, within 10 working scriber's bank account after verification, within 10 working days.
+   Q: I topped up the wrong customer ID by mistake. Can the payment be moved?
+   A: A recharge made on the wrong subscriber ID can be transferred to the correct ID only within 24 hours of the payment and only if the amount has not been used.
+   Q: What happens if my automatic payment does not go through?
+   A: Auto-renew failures are retried automatically twice, 24 hours apart, before the subscription is suspended.
+   Q: Can I switch to a cheaper pack right away?
+   A: A downgrade takes effect from the next billing cycle and can be requested only once in every 90 days.
+   Q: How many extra channel packs can I keep at once?
+   A: A subscriber can hold a maximum of 3 add-on packs at a time.
+   Q: What does it cost to get an HD capable box if I am on a Standard plan?
+   A: Moving from a standard definition plan to an HD plan needs an HD-capable set top box; the box swap is free for Premium plans and costs INR 250 for all other plans.
+   Q: Which discount does a long-term subscriber who is likely to leave get?
+   A: A High risk subscriber with a tenure of 12 months or more is eligible for a loyalty discount of 15 percent on the next three recharges.
+   Q: Can a customer take two offers back to back?
+   A: A subscriber who accepted an offer in the last 180 days is not eligible for another one.
+   Q: My picture keeps breaking up and freezing. What will the company do first?
+   A: Signal loss and pixelation complaints are first handled by a remote refresh of the set top box, attempted within 2 hours of the call.
+   Q: How soon does an engineer visit a Premium customer's home?
+   A: If the problem continues, a technician visit is scheduled within 48 hours, or within 24 hours for Premium and Premium Plus subscribers.
+   Q: What is the fee for not sending the set top box back after closing the account?
+   A: The set top box must be returned within 15 days of closure, otherwise a non-return charge of INR 1,000 applies.
+   Q: Who won the cricket world cup final?
+   A: I don't have enough information to answer that.
+   Q: Give me a recipe for paneer butter masala.
+   A: I don't have enough information to answer that.
+   Q: Does the company offer a student discount?
+   A: I don't have enough information to answer that.
+   Q: Is international roaming available on the mobile app?
+   A: I don't have enough information to answer that.
+
+chunks (200/30): 25
+   lost: 'I paid cash at a shop and need my money returned. How long does that take?' fact='10 working days' in_top3=True answer="Refunds for cash recharges made at retail partners are paid to the subscriber's bank account after v the payment and only if the amount has not been used."
+   lost: 'What happens if my automatic payment does not go through?' fact='twice' in_top3=False answer="I don't have enough information to answer that."
+   lost: 'Can I switch to a cheaper pack right away?' fact='next billing cycle' in_top3=True answer='A ree add-on pack for 2 months.'
+   lost: 'Which discount does a long-term subscriber who is likely to leave get?' fact='15 percent' in_top3=True answer='A High risk subscriber with a tenure of 12 months or more is eligibl instead of a discount.'
+200/30: fact in top-3 chunks 11 of 12; grounded answers with fact 8 of 12

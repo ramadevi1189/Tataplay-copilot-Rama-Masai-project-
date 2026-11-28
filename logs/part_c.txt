@@ -1,0 +1,68 @@
+K | inertia | silhouette
+2 |   3728.2 | 0.420
+3 |   2813.0 | 0.346
+4 |   2193.9 | 0.340
+5 |   1781.1 | 0.343
+6 |   1502.5 | 0.344
+7 |   1292.8 | 0.364
+8 |   1191.4 | 0.336
+
+K=4 profile:
+            size  tenure_months  hours_watched_per_week  monthly_recharge_inr  churn_rate            segment_name
+segment_id                                                                                                       
+0            593         23.583                   7.077               301.325       0.224    Budget Light Viewers
+1            543         34.162                  22.239               559.727       0.134  Settled Family Viewers
+2            480         34.202                  33.639               942.323       0.106  Premium Binge Watchers
+3            784          6.316                  14.851               513.508       0.328       At-Risk Newcomers
+
+new subscriber scaled: [-1.206 -0.323 -0.143]
+  distance to segment 3 (At-Risk Newcomers): 0.153
+  distance to segment 0 (Budget Light Viewers): 1.708
+  distance to segment 1 (Settled Family Viewers): 2.094
+  distance to segment 2 (Premium Binge Watchers): 3.117
+nearest by hand = 3 (At-Risk Newcomers); kmeans.predict = 3 -> agree
+wrote outputs/segments.csv 2400
+
+correlation matrix:
+                        hours_watched_per_week  hd_hours_per_week  sports_hours_per_week  channels_watched
+hours_watched_per_week                   1.000              0.979                  0.947             0.938
+hd_hours_per_week                        0.979              1.000                  0.927             0.921
+sports_hours_per_week                    0.947              0.927                  1.000             0.891
+channels_watched                         0.938              0.921                  0.891             1.000
+  hours_watched_per_week - hd_hours_per_week: 0.979 ABOVE 0.9
+  hours_watched_per_week - sports_hours_per_week: 0.947 ABOVE 0.9
+  hours_watched_per_week - channels_watched: 0.938 ABOVE 0.9
+  hd_hours_per_week - sports_hours_per_week: 0.927 ABOVE 0.9
+  hd_hours_per_week - channels_watched: 0.921 ABOVE 0.9
+  sports_hours_per_week - channels_watched: 0.891 
+
+spend model rows: train 1508, test 378
+model  | alpha | CV R2  | test R2 | MAE   | RMSE
+linear | None | 0.9941 | 0.9930  | 20.16 | 24.70
+ridge  | 0.01 | 0.9941 | 0.9930  | 20.16 | 24.70
+lasso  | 0.1 | 0.9941 | 0.9930  | 20.11 | 24.65
+linear coefficients: monthly_recharge_inr=269.902, tenure_months=0.008, hours_watched_per_week=-5.194, hd_hours_per_week=33.833, sports_hours_per_week=25.160, channels_watched=0.981, support_calls_90d=-1.026
+ridge coefficients: monthly_recharge_inr=269.898, tenure_months=0.008, hours_watched_per_week=-5.182, hd_hours_per_week=33.826, sports_hours_per_week=25.158, channels_watched=0.981, support_calls_90d=-1.026
+lasso coefficients: monthly_recharge_inr=269.600, tenure_months=0.000, hours_watched_per_week=-0.000, hd_hours_per_week=30.980, sports_hours_per_week=23.867, channels_watched=0.000, support_calls_90d=-0.931
+Lasso zero coefficients: ['tenure_months', 'hours_watched_per_week', 'channels_watched']
+stability linear: coefs=[-5.731 -1.712 -4.839 -7.736 -4.733] std(ddof=0)=1.945 std(ddof=1)=2.175
+stability ridge(alpha=30): coefs=[13.26  15.554 13.581 13.024 13.786] std(ddof=0)=0.896 std(ddof=1)=1.001
+
+retention priority top 15:
+subscriber_id  churn_probability  predicted_next_recharge_inr  revenue_at_risk_inr           segment_name  churned
+      TP00798              0.818                      973.555              795.995 Premium Binge Watchers        1
+      TP02346              0.727                     1012.065              735.795 Premium Binge Watchers        1
+      TP02228              0.583                     1194.096              695.887 Premium Binge Watchers        1
+      TP00923              0.532                     1298.758              690.812 Premium Binge Watchers        1
+      TP00986              0.705                      908.657              640.195      At-Risk Newcomers        1
+      TP00453              0.576                     1037.072              597.152      At-Risk Newcomers        1
+      TP00061              0.689                      866.387              596.668      At-Risk Newcomers        1
+      TP01620              0.653                      893.394              583.633      At-Risk Newcomers        1
+      TP00188              0.657                      784.090              515.325 Settled Family Viewers        1
+      TP02317              0.443                     1116.045              494.271 Premium Binge Watchers        1
+      TP01548              0.366                     1320.746              483.714 Premium Binge Watchers        0
+      TP01015              0.402                     1195.126              480.604 Premium Binge Watchers        0
+      TP00834              0.651                      726.822              473.372      At-Risk Newcomers        1
+      TP00447              0.443                     1059.248              469.761      At-Risk Newcomers        0
+      TP02113              0.745                      621.593              463.346 Settled Family Viewers        1
+sum revenue at risk INR 8,716.53; churned 12 of 15

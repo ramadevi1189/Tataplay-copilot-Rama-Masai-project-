@@ -1,5 +1,0 @@
-git init -b main
-git add .
-git commit -m "Tata Play Retention & Support Copilot capstone"
-git remote add origin https://github.com/<you>/<repo>.git
-git push -u origin main
